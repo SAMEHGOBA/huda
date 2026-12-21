@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@android:color/transparent"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextClock android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="34sp" android:textStyle="bold" android:fontFamily="@font/f_lalezar" android:format24Hour="HH:mm" android:format12Hour="h:mm a" android:includeFontPadding="false" android:textColor="#ffffff"/>
+                <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:maxLines="1" android:textColor="#ffffff"/>
+                <TextView android:id="@+id/date2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:maxLines="1" android:textColor="#ffffff"/>
+            </LinearLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+            <TextView android:id="@+id/weather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:gravity="end" android:maxLines="2" android:textColor="#ffffff"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4" android:orientation="vertical" android:gravity="center">
+            <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:textColor="#ffffff"/>
+            <Chronometer android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="36sp" android:textStyle="bold" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:textColor="#ffffff"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3" android:orientation="vertical" android:gravity="center">
+            <ImageView android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="6dp" android:scaleType="fitXY"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="6dp">
+                <TextView android:id="@+id/nxt" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:gravity="center" android:textColor="#ffffff"/>
+                <TextView android:id="@+id/cur" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/f_lalezar" android:includeFontPadding="false" android:gravity="center" android:textColor="#ffffff"/>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

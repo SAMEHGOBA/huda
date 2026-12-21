@@ -1,0 +1,5 @@
+Quran text: Tanzil Project (tanzil.net), Uthmani text, verbatim. Permission is granted to copy and distribute verbatim copies of this text, but CHANGING IT IS NOT ALLOWED. Source: Tanzil Project, http://tanzil.net . Please check updates at http://tanzil.net/updates/
+Surah names: alquran.cloud (derived from Tanzil metadata).
+Font: Amiri Quran, SIL Open Font License 1.1, The Amiri Project Authors.
+Adhan audio: Beautiful adhan, Wikimedia Commons, CC0.
+Hadith: fawazahmed0/hadith-api (Unlicense). Adhkar: Hisn al-Muslim via rn0x/Adhkar-json.
