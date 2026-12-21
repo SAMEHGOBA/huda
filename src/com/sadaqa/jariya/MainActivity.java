@@ -30,14 +30,16 @@ public class MainActivity extends Activity implements SensorEventListener {
     String pendingLocal = null;
     org.json.JSONObject pendingImport = null;
 
-    static void push(final String state, final String msg) {
+    static void pushJs(final String jsCode) {
         final MainActivity a = inst;
         if (a == null) return;
         a.runOnUiThread(new Runnable() { public void run() {
-            try {
-                a.web.evaluateJavascript("window.onRadio&&window.onRadio(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(msg == null ? "" : msg) + ")", null);
-            } catch (Throwable t) { }
+            try { a.web.evaluateJavascript(jsCode, null); } catch (Throwable t) { }
         }});
+    }
+
+    static void push(final String state, final String msg) {
+        pushJs("window.onRadio&&window.onRadio(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(msg == null ? "" : msg) + ")");
     }
 
     @Override protected void onCreate(Bundle b) {
@@ -348,6 +350,9 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
             return b.append("]").toString();
         }
+        @JavascriptInterface public void checkUpdate() { Updater.check(MainActivity.this, true); }
+        @JavascriptInterface public void checkUpdateQuiet() { Updater.check(MainActivity.this, false); }
+        @JavascriptInterface public void installUpdate() { Updater.install(MainActivity.this); }
         @JavascriptInterface public String appVersion() { return SettingsIO.versionName(MainActivity.this); }
         @JavascriptInterface public void openUrl(String url) {
             try {

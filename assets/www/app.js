@@ -91,6 +91,26 @@ var PRAYERS5=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],
 var POOL=null;
 function pool(){if(POOL)return POOL;POOL=[];window.ADHKAR.forEach(function(c){if(/^فضل التسبيح|^الاستغفار|^فضل الصلاة على النبي/.test(c[0].trim()))c[1].forEach(function(z){if(z[0].length<300)POOL.push(z[0])})});return POOL}
 var radioSel=0;
+var UPD=null;
+function updLine(){
+  if(!UPD)return 'اضغط تشوف لو فيه إصدار أحدث.';
+  var v=UPD.version?AR_DIG(UPD.version):'';
+  if(UPD.state==='new')return 'فيه إصدار أحدث: '+v+'.';
+  if(UPD.state==='current')return 'إنت على آخر إصدار'+(v?' ('+v+')':'')+'.';
+  if(UPD.state==='error')return 'مش قادر أتحقق دلوقتي. اتأكد من النت وجرّب تاني.';
+  if(UPD.state==='perm')return 'فعّل «السماح من هذا المصدر» من الشاشة اللي فتحت، وبعدين اضغط «نزّل التحديث» تاني.';
+  if(UPD.state==='ready')return 'الملف نزل. سيبه يتركب فوق النسخة الحالية.';
+  if(UPD.state==='downloading')return 'بنزّل التحديث... استنى شوية.';
+  if(UPD.state==='fail')return 'التنزيل ما كملش. اتأكد من النت وجرّب تاني.';
+  return '';
+}
+window.onUpdate=function(o){
+  UPD=o||null;
+  var s=document.getElementById('upds');if(s)s.textContent=updLine();
+  var m=document.getElementById('updm');if(m)m.textContent=updLine();
+  var b=document.getElementById('updb');if(b&&o&&o.state!=='new')b.textContent='نزّل التحديث';
+  try{if(o&&o.state==='new'&&!stack.length&&tab==='times')render()}catch(e){}
+};
 var AR_DIG=function(s){return String(s).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})};
 
 /* ---------- Widget ---------- */
@@ -242,7 +262,9 @@ function times(v){
   AORDER.forEach(function(k){if(today[k]<=now){prev=k;prevT=today[k]}});
   if(!prev){var yD=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,12);var yT=computeDay(yD,loc.lat,loc.lon,method);prev='isha';prevT=yT.isha}
   var prevToday=sameDay(prevT,now),nxtToday=sameDay(nextT,now);
-  var h='<section class="hero">';
+  var h='';
+  if(UPD&&UPD.state==='new')h+='<div class="card" id="updc"><b style="color:var(--gold)">فيه تحديث جديد — نسخة '+AR_DIG(UPD.version)+'</b><div class="mut">نزّله وسيبه يتركب فوق النسخة الحالية. بياناتك وإعداداتك هتفضل زي ما هي.</div><button class="btn" id="updb">نزّل التحديث</button><div class="mut" id="updm"></div></div>';
+  h+='<section class="hero">';
   h+='<div class="hdate">'+dateLine(now)+'</div>';
   h+='<h1 class="am hcity">'+esc(loc.name)+'</h1>';
   h+='<div class="hnlab">الصلاة القادمة</div>';
@@ -317,6 +339,10 @@ function times(v){
     var all=this.querySelectorAll('.chip');for(var k=0;k<all.length;k++)all[k].classList.remove('on');c.classList.add('on');
     if($('#rdmsg'))$('#rdmsg').textContent='';
     if($('#rdb')&&(($('#rdb').textContent||'').indexOf('إيقاف')>=0)){try{A&&A.radioPlay&&A.radioPlay(String(i))}catch(x){}}
+  };
+  if($('#updb'))$('#updb').onclick=function(){
+    var m=$('#updm');this.textContent='بنزّل...';
+    try{if(A&&A.installUpdate)A.installUpdate();else if(m)m.textContent='التحديث متاح جوه التطبيق بس'}catch(e){}
   };
   if($('#rdb'))$('#rdb').onclick=function(){
     var b=this,t=b.textContent||'';
@@ -673,6 +699,7 @@ function settings(v){
   h+='<div class="card"><label>وضع السفر</label><select id="tvon"><option value="0"'+(travelCfg.on?'':' selected')+'>مغلق</option><option value="1"'+(travelCfg.on?' selected':'')+'>مفعّل</option></select><div id="tvx"><label>المسافة اللي تعتبر سفر</label><select id="tvkm">'+[30,50,80,100,150,200].map(function(k){return '<option value="'+k+'"'+(travelCfg.km===k?' selected':'')+'>'+AR_DIG(k)+' كم</option>'}).join('')+'</select><div class="mut">لما تبتعد أكتر من المسافة دي عن مكانك المحفوظ، التطبيق بيحدّث المواقيت على أقرب مدينة لك لوحده، من غير ما تغيّر حاجة. بيتأكد لما تفتح التطبيق، ولما يوصل تنبيه صلاة. محتاج إذن الموقع.</div><button class="btn alt" id="tvnow">حدّث مكاني دلوقتي</button><div class="mut" id="tvmsg"></div></div></div>';
   var dnA=dedName();
   h+='<div class="card center"><label>عن التطبيق</label><div class="mut">huda · نسخة <span id="av">—</span></div><div style="margin-top:12px"><a href="#" id="dev" class="devlink">تطوير Sameh Goba</a></div>'+(dnA?'<div class="mut" style="margin-top:8px">صدقة جارية عن: '+esc(dnA)+'</div>':'')+'</div>';
+  h+='<div class="card"><label>التحديث</label><div class="mut" id="upds">'+updLine()+'</div><button class="btn alt" id="updchk">شوف التحديث</button></div>';
   h+='<div class="card"><label>الأصوات المرفقة والتراخيص</label><div class="mut" style="line-height:2">أذان الحرم المكي: تسجيل Seyfula Islam، ويكيميديا كومنز، رخصة CC BY 3.0.<br>أذان شامي: صباح فخري، ملكية عامة (Public domain).<br>الأذان الأصلي: ملف «Beautiful adhan» من ويكيميديا كومنز (Adam-synagda)، رخصة CC0، وهو نفس أذان أول نسخة من التطبيق.<br>أذان مصري: تسجيل من أرشيف الإنترنت (archive.org)، رخصة Public Domain Mark 1.0 زي ما ذكرها اللي رافعه، والمصدر الأصلي مش موثّق.<br>الملفات أُعيد ترميزها mp3 أحادي القناة، والنسخ المعدّلة تحت نفس رخصة الأصل.<br><b style="color:var(--gold)">صوت بعد الأذان: دعاء الشيخ الشعراوي — تسجيل طرف تالت، غير مرخّص لإعادة النشر، مرفق بطلب من المستخدم.</b></div></div>';
   h+='<div class="card"><label>عرض الوقت</label><select id="tf"><option value="24"'+(h12?'':' selected')+'>٢٤ ساعة</option><option value="12"'+(h12?' selected':'')+'>١٢ ساعة (ص / م)</option></select></div>';
   h+='<div class="card"><label>تذكير دوري بالذكر</label><select id="ron"><option value="0"'+(remCfg.on?'':' selected')+'>مغلق</option><option value="1"'+(remCfg.on?' selected':'')+'>مفعّل</option></select><label>نوع التذكير</label><select id="rmd"><option value="fixed"'+(remCfg.mode==='fixed'?' selected':'')+'>كل فترة ثابتة</option><option value="random"'+(remCfg.mode==='random'?' selected':'')+'>أوقات عشوائية في اليوم</option></select><div id="rfx"><label>كل كم</label><select id="rev">'+[[5, "٥ دقائق"], [15, "١٥ دقيقة"], [30, "٣٠ دقيقة"], [60, "ساعة"], [90, "ساعة ونصف"], [120, "ساعتين"], [240, "٤ ساعات"], [360, "٦ ساعات"], [600, "١٠ ساعات"]].map(function(o){return '<option value="'+o[0]+'"'+(remCfg.every===o[0]?' selected':'')+'>كل '+o[1]+'</option>'}).join('')+'</select></div><div id="rrn"><label>عدد المرات في اليوم</label><select id="rnn">'+[5,10,20,25,30,40,50].map(function(n){return '<option value="'+n+'"'+(remCfg.n===n?' selected':'')+'>'+AR_DIG(n)+' مرة</option>'}).join('')+'</select></div><label>من الساعة</label><select id="rfr">'+hourOpts(remCfg.from)+'</select><label>إلى الساعة</label><select id="rto">'+hourOpts(remCfg.to)+'</select><div class="mut">لا تصلك تذكيرات خارج هذه الفترة. في الوضع العشوائي تتوزع المرات عشوائيًا داخل الفترة. الفترات القصيرة (٥ دقائق) وعدد ٥٠ مرة قد يتأخر أو يتخطى بعضها بسبب توفير البطارية في الهاتف. الأذكار من كتاب حصن المسلم.</div></div>';
@@ -750,6 +777,10 @@ function settings(v){
   ['#fion','#fih','#fimi'].forEach(function(s2){if($(s2))$(s2).onchange=fiApply});
   if($('#tvon'))$('#tvon').onchange=function(){travelCfg.on=this.value==='1';$('#tvx').style.display=travelCfg.on?'':'none';store.set('travel',travelCfg);pushStream();if(travelCfg.on)autoLocate(true)};
   if($('#tvkm'))$('#tvkm').onchange=function(){travelCfg.km=+this.value;store.set('travel',travelCfg);pushStream()};
+  if($('#updchk'))$('#updchk').onclick=function(){
+    var s=$('#upds');if(s)s.textContent='بنتحقق...';
+    try{if(A&&A.checkUpdate)A.checkUpdate();else if(s)s.textContent='التحقق متاح جوه التطبيق بس'}catch(e){}
+  };
   if($('#tvnow'))$('#tvnow').onclick=function(){var m=$('#tvmsg');if(A&&A.requestLocation){if(m)m.textContent='جارٍ تحديد موقعك...';A.requestLocation()}else if(m)m.textContent='متاح داخل التطبيق فقط'};
   if($('#fsx'))$('#fsx').style.display=fastCfg.on?'':'none';
   if($('#fix'))$('#fix').style.display=friCfg.on?'':'none';
@@ -770,6 +801,7 @@ if(A&&A.setDeclination)A.setDeclination(loc.lat,loc.lon);
 scheduleAll();
 render();
 autoLocate(false);
+try{if(A&&A.checkUpdateQuiet)A.checkUpdateQuiet()}catch(e){}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){autoLocate(false);try{if(A&&A.hasResume&&A.hasResume()&&!stack.length&&tab==='times'&&!document.getElementById('rsum'))render()}catch(e){}}});
 window.__test={openSurah:openSurah,go:go,openCat:openCat,computeDay:computeDay,qiblaBearing:qiblaBearing,settings:function(){push('الإعدادات',settings)}};
 })();
