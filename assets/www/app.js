@@ -102,6 +102,10 @@ function updLine(){
   if(UPD.state==='ready')return 'الملف نزل. سيبه يتركب فوق النسخة الحالية.';
   if(UPD.state==='downloading')return 'بنزّل التحديث... استنى شوية.';
   if(UPD.state==='fail')return 'التنزيل ما كملش. اتأكد من النت وجرّب تاني.';
+  if(UPD.state==='badpkg')return 'الملف اللي نزّل مش للتطبيق ده. اتمسح ومش هيتثبت.';
+  if(UPD.state==='badsig')return 'الملف اللي نزّل مش من نفس الناشر. اتمسح ومش هيتثبت.';
+  if(UPD.state==='oldver')return 'الملف اللي نزّل أقدم من النسخة اللي عندك. اتمسح.';
+  if(UPD.state==='badhash')return 'الملف نزل ناقص أو مش مطابق للنسخة الأصلية. اتمسح. جرّب تنزّله تاني.';
   return '';
 }
 window.onUpdate=function(o){

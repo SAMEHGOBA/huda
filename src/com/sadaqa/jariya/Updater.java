@@ -21,6 +21,7 @@ public class Updater {
     static final String PREFS = "huda_upd";
     static String lastUrl = "";
     static String lastVer = "";
+    static String lastSha = "";
     static long lastSize = 0;
     static boolean busy = false;
     static boolean downloaded = false;
@@ -89,6 +90,9 @@ public class Updater {
                             }
                         }
                     }
+                    lastSha = "";
+                    Matcher ms = Pattern.compile("(?i)sha-?256[^0-9a-f]{0,12}([0-9a-f]{64})").matcher(body);
+                    if (ms.find()) lastSha = ms.group(1).toLowerCase();
                     if (url.length() == 0) { fail(manual); return; }
                     boolean newer = relCode > 0 ? relCode > code(ctx) : cmp(ver, vname(ctx)) > 0;
                     sp.edit().putLong("last", System.currentTimeMillis()).apply();
@@ -124,6 +128,63 @@ public class Updater {
             o.put("state", "error");
             send(o);
         } catch (Throwable t) { }
+    }
+
+    static String sha256(File f) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            FileInputStream in = new FileInputStream(f);
+            byte[] b = new byte[65536];
+            int n;
+            while ((n = in.read(b)) > 0) md.update(b, 0, n);
+            in.close();
+            StringBuilder sb = new StringBuilder();
+            for (byte x : md.digest()) sb.append(String.format("%02x", x));
+            return sb.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    static byte[] ownCert(PackageManager pm, String pkg) {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageManager pi0 = pm;
+                android.content.pm.PackageInfo pi = pi0.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                if (pi.signingInfo == null) return null;
+                android.content.pm.Signature[] sg = pi.signingInfo.getApkContentsSigners();
+                return sg != null && sg.length > 0 ? sg[0].toByteArray() : null;
+            }
+            android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+            return pi.signatures != null && pi.signatures.length > 0 ? pi.signatures[0].toByteArray() : null;
+        } catch (Throwable t) { return null; }
+    }
+
+    static byte[] fileCert(PackageManager pm, String path) {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES);
+                if (pi == null || pi.signingInfo == null) return null;
+                android.content.pm.Signature[] sg = pi.signingInfo.getApkContentsSigners();
+                return sg != null && sg.length > 0 ? sg[0].toByteArray() : null;
+            }
+            android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES);
+            if (pi == null || pi.signatures == null || pi.signatures.length == 0) return null;
+            return pi.signatures[0].toByteArray();
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Returns null when the file is safe to install, otherwise the reason code. */
+    static String verify(Context c, File f) {
+        try {
+            PackageManager pm = c.getPackageManager();
+            String pkg = c.getPackageName();
+            android.content.pm.PackageInfo dl = pm.getPackageArchiveInfo(f.getAbsolutePath(), 0);
+            if (dl == null || dl.packageName == null || !pkg.equals(dl.packageName)) return "badpkg";
+            if (dl.versionCode <= code(c)) return "oldver";
+            byte[] a = ownCert(pm, pkg);
+            byte[] b = fileCert(pm, f.getAbsolutePath());
+            if (a == null || b == null || !java.util.Arrays.equals(a, b)) return "badsig";
+            return null;
+        } catch (Throwable t) { return "badpkg"; }
     }
 
     static void install(final MainActivity a) {
@@ -163,6 +224,16 @@ public class Updater {
                 }
                 if (!downloaded) {
                     try { JSONObject o = new JSONObject(); o.put("state", "fail"); send(o); } catch (Throwable t) { }
+                    return;
+                }
+                String bad = null;
+                if (lastSize > 0 && f.length() != lastSize) bad = "badhash";
+                else if (lastSha.length() == 64 && !lastSha.equalsIgnoreCase(sha256(f))) bad = "badhash";
+                if (bad == null) bad = verify(a, f);
+                if (bad != null) {
+                    try { f.delete(); } catch (Throwable t) { }
+                    downloaded = false;
+                    try { JSONObject o = new JSONObject(); o.put("state", bad); send(o); } catch (Throwable t) { }
                     return;
                 }
                 a.runOnUiThread(new Runnable() {
