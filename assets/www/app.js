@@ -97,7 +97,12 @@ function updLine(){
   var v=UPD.version?AR_DIG(UPD.version):'';
   if(UPD.state==='new')return 'فيه إصدار أحدث: '+v+'.';
   if(UPD.state==='current')return 'إنت على آخر إصدار'+(v?' ('+v+')':'')+'.';
-  if(UPD.state==='error')return 'مش قادر أتحقق دلوقتي. اتأكد من النت وجرّب تاني.';
+  if(UPD.state==='error'){
+    var r=UPD.reason||'net';
+    if(r==='http')return 'خدمة التحديث مش بترد دلوقتي. جرّب تاني بعد شوية.';
+    if(r==='noasset')return 'الإصدار الجديد مش فيه ملف تنزيل. قوللي وأنا أراجعه.';
+    return 'مفيش نت دلوقتي. اتأكد من الاتصال وجرّب تاني.';
+  }
   if(UPD.state==='perm')return 'فعّل «السماح من هذا المصدر» من الشاشة اللي فتحت، وارجع للتطبيق — هيكمّل التركيب لوحده.';
   if(UPD.state==='ready')return 'الملف نزل. سيبه يتركب فوق النسخة الحالية.';
   if(UPD.state==='downloading')return 'بنزّل التحديث... استنى شوية.';
@@ -111,12 +116,39 @@ function updLine(){
   if(UPD.state==='badhash')return 'الملف نزل ناقص أو مش مطابق للنسخة الأصلية. اتمسح. جرّب تنزّله تاني.';
   return '';
 }
+function ensureUpdCard(){
+  var d=document.getElementById('updwrap');
+  if(d)return d;
+  d=document.createElement('div');
+  d.id='updwrap';
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:78px;z-index:60;display:none';
+  d.innerHTML='<div class="card" style="margin:0;border:1px solid var(--gold);box-shadow:0 10px 30px #000b">'
+    +'<b id="updt" style="color:var(--gold)"></b>'
+    +'<div class="mut" id="upds2"></div>'
+    +'<div style="display:flex;gap:8px;margin-top:10px">'
+    +'<button class="btn alt" id="updlater" style="flex:1">بعدين</button>'
+    +'<button class="btn" id="updnow" style="flex:2">نزّل وثبّت</button></div></div>';
+  document.body.appendChild(d);
+  document.getElementById('updlater').onclick=function(){d.style.display='none'};
+  document.getElementById('updnow').onclick=function(){try{if(A&&A.installUpdate)A.installUpdate()}catch(e){}};
+  return d;
+}
 window.onUpdate=function(o){
   UPD=o||null;
   var s=document.getElementById('upds');if(s)s.textContent=updLine();
   var m=document.getElementById('updm');if(m)m.textContent=updLine();
-  var b=document.getElementById('updb');if(b&&o&&o.state!=='new')b.textContent='نزّل التحديث';
-  try{if(o&&o.state==='new'&&!stack.length&&tab==='times')render()}catch(e){}
+  try{
+    var d=ensureUpdCard();
+    var show=o&&(o.state==='new'||o.state==='downloading'||o.state==='perm'||o.state==='resume'||o.state==='ready'||o.state==='busy'||o.state==='fail'||o.state==='badhash'||o.state==='badpkg'||o.state==='badsig'||o.state==='oldver'||o.state==='permfail');
+    if(show){
+      document.getElementById('updt').textContent='فيه تحديث جديد'+(o.version?' — نسخة '+AR_DIG(o.version):'');
+      document.getElementById('upds2').textContent=updLine();
+      if(o.state==='new')d.style.display='block';
+      else d.style.display='block';
+      var nb=document.getElementById('updnow');
+      if(nb)nb.textContent=(o.state==='new'?'نزّل وثبّت':'حاول تاني');
+    } else if(d){ d.style.display='none'; }
+  }catch(e){}
 };
 var AR_DIG=function(s){return String(s).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})};
 
@@ -270,7 +302,6 @@ function times(v){
   if(!prev){var yD=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,12);var yT=computeDay(yD,loc.lat,loc.lon,method);prev='isha';prevT=yT.isha}
   var prevToday=sameDay(prevT,now),nxtToday=sameDay(nextT,now);
   var h='';
-  if(UPD&&UPD.state==='new')h+='<div class="card" id="updc"><b style="color:var(--gold)">فيه تحديث جديد — نسخة '+AR_DIG(UPD.version)+'</b><div class="mut">نزّله وسيبه يتركب فوق النسخة الحالية. بياناتك وإعداداتك هتفضل زي ما هي.</div><button class="btn" id="updb">نزّل التحديث</button><div class="mut" id="updm"></div></div>';
   h+='<section class="hero">';
   h+='<div class="hdate">'+dateLine(now)+'</div>';
   h+='<h1 class="am hcity">'+esc(loc.name)+'</h1>';
@@ -346,10 +377,6 @@ function times(v){
     var all=this.querySelectorAll('.chip');for(var k=0;k<all.length;k++)all[k].classList.remove('on');c.classList.add('on');
     if($('#rdmsg'))$('#rdmsg').textContent='';
     if($('#rdb')&&(($('#rdb').textContent||'').indexOf('إيقاف')>=0)){try{A&&A.radioPlay&&A.radioPlay(String(i))}catch(x){}}
-  };
-  if($('#updb'))$('#updb').onclick=function(){
-    var m=$('#updm');this.textContent='بنزّل...';
-    try{if(A&&A.installUpdate)A.installUpdate();else if(m)m.textContent='التحديث متاح جوه التطبيق بس'}catch(e){}
   };
   if($('#rdb'))$('#rdb').onclick=function(){
     var b=this,t=b.textContent||'';
@@ -718,7 +745,7 @@ function settings(v){
   h+='<div class="card mut" style="line-height:1.9"><b style="color:var(--gold)">المصادر</b><br>الأذكار والأدعية: كتاب حصن المسلم (مجموعة نصوص rn0x/Adhkar-json).<br>الأحاديث: الأربعون النووية (مجموعة fawazahmed0/hadith-api).<br>الأسئلة والأجوبة: ملخصات بكلامنا منسوبة لدار الإفتاء المصرية (dar-alifta.org)، مع رقم الفتوى وتاريخها والمفتي ولينك الفتوى.<br>القرآن الكريم: مشروع تنزيل (tanzil.net)، رواية حفص، نص عثماني حرفي دون تعديل، وأسماء السور من alquran.cloud. خط Amiri Quran (رخصة OFL).<br>أصوات الأذان: أذان الحرم المكي (CC BY 3.0)، والأذان الأصلي «Beautiful adhan» (CC0)، وأذان مصري (Public Domain Mark 1.0)، وأذان شامي (ملكية عامة).<br>حساب المواقيت: معادلات praytimes.org.<br>أسماء الأماكن وإحداثياتها: GeoNames (geonames.org)، رخصة CC BY 4.0.<br>راجع أهل العلم في الأحكام الشرعية.</div>';
   var dnA=dedName();
   h+='<div class="card center"><label>عن التطبيق</label><div class="mut">huda · نسخة <span id="av">—</span></div><div style="margin-top:12px"><a href="#" id="dev" class="devlink">تطوير Sameh Goba</a></div>'+(dnA?'<div class="mut" style="margin-top:8px">صدقة جارية عن: '+esc(dnA)+'</div>':'')+'</div>';
-  h+='<div class="card"><label>التحديث</label><div class="mut" id="upds">'+updLine()+'</div><button class="btn alt" id="updchk">شوف التحديث</button></div>';
+  h+='<div class="card"><label>التحديث</label><div class="mut" id="upds">'+updLine()+'</div><button class="btn alt" id="updchk">تحقق من التحديثات</button></div>';
   v.innerHTML=h;
   mountWidget($('#wgbox'));
   if(document.getElementById('bkexp'))document.getElementById('bkexp').onclick=function(){

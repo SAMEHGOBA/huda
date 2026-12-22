@@ -65,7 +65,7 @@ public class Updater {
                     c.setReadTimeout(9000);
                     c.setRequestProperty("User-Agent", "huda-android");
                     c.setRequestProperty("Accept", "application/vnd.github+json");
-                    if (c.getResponseCode() != 200) { fail(manual); return; }
+                    if (c.getResponseCode() != 200) { fail(manual, "http"); return; }
                     StringBuilder sb = new StringBuilder();
                     BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
                     String l;
@@ -94,10 +94,11 @@ public class Updater {
                     lastSha = "";
                     Matcher ms = Pattern.compile("(?i)sha-?256[^0-9a-f]{0,12}([0-9a-f]{64})").matcher(body);
                     if (ms.find()) lastSha = ms.group(1).toLowerCase();
-                    if (url.length() == 0) { fail(manual); return; }
+                    if (url.length() == 0) { fail(manual, "noasset"); return; }
                     boolean newer = relCode > 0 ? relCode > code(ctx) : cmp(ver, vname(ctx)) > 0;
                     sp.edit().putLong("last", System.currentTimeMillis()).apply();
                     if (!newer) {
+                        sp.edit().remove("p_url").remove("p_ver").remove("p_sha").remove("p_size").apply();
                         JSONObject r2 = new JSONObject();
                         r2.put("state", "current");
                         r2.put("version", vname(ctx));
@@ -108,13 +109,15 @@ public class Updater {
                     lastVer = ver;
                     lastSize = size;
                     downloaded = false;
+                    sp.edit().putString("p_url", url).putString("p_ver", ver)
+                            .putString("p_sha", lastSha).putLong("p_size", size).apply();
                     JSONObject r3 = new JSONObject();
                     r3.put("state", "new");
                     r3.put("version", ver);
                     r3.put("size", size);
                     send(r3);
                 } catch (Throwable t) {
-                    fail(manual);
+                    fail(manual, "net");
                 } finally {
                     try { if (c != null) c.disconnect(); } catch (Throwable t) { }
                 }
@@ -122,14 +125,45 @@ public class Updater {
         }).start();
     }
 
-    static void fail(boolean manual) {
+    /** Brings back an update we already found, even while the daily check is throttled. */
+    static void restorePending(Context ctx) {
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, 0);
+            String url = sp.getString("p_url", "");
+            String ver = sp.getString("p_ver", "");
+            long size = sp.getLong("p_size", 0);
+            if (url == null || url.length() == 0 || ver == null || ver.length() == 0) return;
+            if (cmp(ver, vname(ctx)) <= 0) {
+                sp.edit().remove("p_url").remove("p_ver").remove("p_sha").remove("p_size").apply();
+                return;
+            }
+            lastUrl = url;
+            lastVer = ver;
+            lastSha = sp.getString("p_sha", "");
+            lastSize = size;
+            downloaded = false;
+            JSONObject o = new JSONObject();
+            o.put("state", "new");
+            o.put("version", ver);
+            o.put("size", size);
+            send(o);
+        } catch (Throwable t) { }
+    }
+
+    static String lastReason = "";
+
+    static void fail(boolean manual, String reason) {
+        lastReason = reason == null ? "" : reason;
         if (!manual) return;
         try {
             JSONObject o = new JSONObject();
             o.put("state", "error");
+            o.put("reason", lastReason);
             send(o);
         } catch (Throwable t) { }
     }
+
+    static void fail(boolean manual) { fail(manual, "net"); }
 
     static String sha256(File f) {
         try {
