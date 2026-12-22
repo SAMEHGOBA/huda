@@ -25,6 +25,7 @@ public class Updater {
     static long lastSize = 0;
     static boolean busy = false;
     static boolean downloaded = false;
+    static boolean awaitingPerm = false;
 
     static void send(JSONObject o) {
         MainActivity.pushJs("window.onUpdate&&window.onUpdate(" + o.toString() + ")");
@@ -192,7 +193,10 @@ public class Updater {
             try { JSONObject o = new JSONObject(); o.put("state", "error"); send(o); } catch (Throwable t) { }
             return;
         }
-        if (busy) return;
+        if (busy) {
+            try { JSONObject o = new JSONObject(); o.put("state", "busy"); send(o); } catch (Throwable t) { }
+            return;
+        }
         final File f = new File(a.getCacheDir(), ApkProvider.FILE);
         if (downloaded && f.exists() && f.length() > 0) { openInstaller(a); return; }
         busy = true;
@@ -243,16 +247,39 @@ public class Updater {
         }).start();
     }
 
+    /** Called from onResume: continues the install once the user has allowed installs from this app. */
+    static void onResume(final MainActivity a) {
+        if (!awaitingPerm) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) return;
+        } catch (Throwable t) { return; }
+        File f = new File(a.getCacheDir(), ApkProvider.FILE);
+        if (!f.exists() || f.length() == 0) { awaitingPerm = false; return; }
+        awaitingPerm = false;
+        try { JSONObject o = new JSONObject(); o.put("state", "resume"); send(o); } catch (Throwable t) { }
+        a.runOnUiThread(new Runnable() { public void run() { openInstaller(a); } });
+    }
+
     static void openInstaller(MainActivity a) {
         try {
             if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+                boolean opened = false;
                 try {
                     Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()));
                     s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     a.startActivity(s);
-                } catch (Throwable t) { }
+                    opened = true;
+                } catch (Throwable t) {
+                    try {
+                        Intent s2 = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                        s2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        a.startActivity(s2);
+                        opened = true;
+                    } catch (Throwable t2) { }
+                }
+                awaitingPerm = opened;
                 JSONObject o = new JSONObject();
-                o.put("state", "perm");
+                o.put("state", opened ? "perm" : "permfail");
                 send(o);
                 return;
             }

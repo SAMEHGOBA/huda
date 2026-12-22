@@ -84,6 +84,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override protected void onResume() {
         super.onResume();
         if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_GAME);
+        try { Updater.onResume(this); } catch (Throwable t) { }
     }
 
     @Override protected void onPause() {
