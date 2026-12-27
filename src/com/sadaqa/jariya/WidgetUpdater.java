@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager;
 import android.content.*;
 import android.graphics.*;
 import android.os.SystemClock;
+import android.util.Log;
+import android.net.Uri;
 import android.widget.RemoteViews;
 import org.json.*;
 import java.io.*;
@@ -110,17 +112,44 @@ public class WidgetUpdater {
         return PendingIntent.getActivity(c, code, in, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    /**
+     * The background is handed to the launcher as a content URI, never as a bitmap.
+     * A 900x560 ARGB bitmap is 2,016,000 bytes and the widget binder transaction dies at ~1 MB,
+     * which is what silently blacked out widgets in another app. The URI is a few hundred bytes.
+     */
+    static void setBg(Context c, RemoteViews rv, String file) {
+        File f = new File(c.getFilesDir(), file);
+        if (!f.exists()) return;
+        try {
+            rv.setImageViewUri(R.id.bg, Uri.parse("content://com.sadaqa.jariya.adhan/widget/" + file));
+        } catch (Throwable t) {
+            Log.e("huda-widget", "bg uri failed for " + file, t);
+        }
+    }
+
     static PendingIntent calPi(Context c, int code) { return tapPi(c, code, "cal"); }
 
     static PendingIntent clockPi(Context c, int code) { return tapPi(c, code, "clock"); }
+
+    /** One place that pushes a widget update and says out loud when it fails. */
+    static void update(AppWidgetManager m, int[] ids, RemoteViews rv, String which) {
+        try {
+            m.updateAppWidget(ids, rv);
+        } catch (Throwable e) {
+            String msg = "widget update failed (" + which + ") ids=" + ids.length + ": " + e;
+            Log.e("huda-widget", msg, e);
+            if (e instanceof android.os.TransactionTooLargeException || String.valueOf(e).contains("TransactionTooLarge")) {
+                Log.e("huda-widget", "TRANSACTION TOO LARGE on " + which + " — a bitmap is crossing the binder again", e);
+            }
+        }
+    }
 
     static RemoteViews tiny(Context c, JSONObject st, int kind, String[] d) {
         String font = st.optString("font", "sans");
         int lay = c.getResources().getIdentifier("widget_t_" + font, "layout", c.getPackageName());
         if (lay == 0) lay = R.layout.widget_t_sans;
         RemoteViews rv = new RemoteViews(c.getPackageName(), lay);
-        File f = new File(c.getFilesDir(), "widget_bgT.png");
-        if (f.exists()) { Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath()); if (b != null) rv.setImageViewBitmap(R.id.bg, b); }
+        setBg(c, rv, "widget_bgT.png");
         int text = Color.parseColor(st.optString("text", "#f4f1e6")), accent = Color.parseColor(st.optString("accent", "#e0b856"));
         String t1, t2;
         if (kind == 0) { t1 = d[3]; t2 = d[4] + " هـ"; }
@@ -142,12 +171,12 @@ public class WidgetUpdater {
         Class[] tinyCls = {WidgetHijri.class, WidgetGreg.class, WidgetBoth.class};
         for (int k = 0; k < 3; k++) {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, tinyCls[k]));
-            if (ids.length > 0) { try { m.updateAppWidget(ids, tiny(c, st, k, d)); } catch (Throwable e) { } }
+            if (ids.length > 0) { update(m, ids, tiny(c, st, k, d), "tiny"); }
         }
         int[] ids = m.getAppWidgetIds(new ComponentName(c, WidgetProvider.class));
-        if (ids.length > 0) { try { m.updateAppWidget(ids, main(c, st, d, false)); } catch (Throwable e) { } }
+        if (ids.length > 0) { update(m, ids, main(c, st, d, false), "normal"); }
         int[] idl = m.getAppWidgetIds(new ComponentName(c, WidgetLarge.class));
-        if (idl.length > 0) { try { m.updateAppWidget(idl, main(c, st, d, true)); } catch (Throwable e) { } }
+        if (idl.length > 0) { update(m, idl, main(c, st, d, true), "large"); }
     }
 
     static String left(long ms) {
@@ -172,11 +201,7 @@ public class WidgetUpdater {
         if (lay == 0) lay = large ? R.layout.widget_l_sans : R.layout.widget_sans;
         RemoteViews rv = new RemoteViews(c.getPackageName(), lay);
 
-        File f = new File(c.getFilesDir(), large ? "widget_bgL.png" : "widget_bg.png");
-        if (f.exists()) {
-            Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
-            if (b != null) rv.setImageViewBitmap(R.id.bg, b);
-        }
+        setBg(c, rv, large ? "widget_bgL.png" : "widget_bg.png");
         if (large) {
             rv.setTextViewText(R.id.date, d[0] + " " + d[1] + " " + d[2] + " م");
             rv.setTextViewText(R.id.date2, d[3] + " " + d[4] + " هـ");

@@ -121,6 +121,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == 79) { doExport(res, data); return; }
+        if (ExportHelper.onResult(this, req, res, data)) return;
         if (req == 80) { doImport(res, data); return; }
         if (req != 77 && req != 78) return;
         boolean isDua = req == 78;
@@ -356,6 +357,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void checkUpdate() { Updater.check(MainActivity.this, true); }
         @JavascriptInterface public void checkUpdateQuiet() { Updater.check(MainActivity.this, false); }
         @JavascriptInterface public void installUpdate() { Updater.install(MainActivity.this); }
+        @JavascriptInterface public void exportStart(String json) { ExportHelper.start(MainActivity.this, json); }
         @JavascriptInterface public String appVersion() { return SettingsIO.versionName(MainActivity.this); }
         @JavascriptInterface public void openUrl(String url) {
             try {
@@ -383,6 +385,8 @@ public class MainActivity extends Activity implements SensorEventListener {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/json");
                 i.putExtra(Intent.EXTRA_TITLE, "huda-settings-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".json");
+                android.net.Uri drv = driveRoot();
+                if (drv != null) i.putExtra("android.provider.extra.INITIAL_URI", drv);
                 try { startActivityForResult(i, 79); } catch (Exception e) { js("window.onExportError&&window.onExportError('open')"); }
             }});
         }
@@ -392,9 +396,40 @@ public class MainActivity extends Activity implements SensorEventListener {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
                 i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+                android.net.Uri drv2 = driveRoot();
+                if (drv2 != null) i.putExtra("android.provider.extra.INITIAL_URI", drv2);
                 try { startActivityForResult(i, 80); } catch (Exception e) { js("window.onImportError&&window.onImportError('open')"); }
             }});
         }
+        /** The Drive provider's root, so the picker opens there instead of at Downloads. */
+        private android.net.Uri driveRoot() {
+            try {
+                for (android.content.pm.ProviderInfo pi : getPackageManager().queryContentProviders(null, 0, 0)) {
+                    if (pi.authority != null && pi.authority.contains("com.google.android.apps.docs.storage")) {
+                        return android.provider.DocumentsContract.buildRootUri(pi.authority, "root");
+                    }
+                }
+            } catch (Throwable t) { }
+            return null;
+        }
+
+        @JavascriptInterface public void openDrive() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://drive.google.com/drive/my-drive"));
+                    i.setPackage("com.google.android.apps.docs");
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    return;
+                } catch (Throwable t) { }
+                try {
+                    Intent w = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://drive.google.com/drive/my-drive"));
+                    w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(w);
+                } catch (Throwable t) { js("window.onDriveError&&window.onDriveError()"); }
+            }});
+        }
+
         @JavascriptInterface public void applyImport() {
             final org.json.JSONObject doc = pendingImport;
             pendingImport = null;
@@ -405,8 +440,13 @@ public class MainActivity extends Activity implements SensorEventListener {
                 final boolean fok = ok;
                 runOnUiThread(new Runnable() { public void run() {
                     if (fok) {
-                        String local = doc.optJSONObject("local") == null ? "{}" : doc.optJSONObject("local").toString();
-                        js("window.applyLocal&&window.applyLocal(" + local + ")");
+                        // only the allow-listed keys reach localStorage; nothing else is written
+                        org.json.JSONObject localOut = new org.json.JSONObject();
+                        java.util.Map<String, Object> plan = SettingsPolicy.plan(SettingsIO.toMap(doc.optJSONObject("local")), true);
+                        for (java.util.Map.Entry<String, Object> e : plan.entrySet()) {
+                            try { localOut.put(e.getKey(), e.getValue()); } catch (Throwable t) { }
+                        }
+                        js("window.applyLocal&&window.applyLocal(" + localOut.toString() + ")");
                     }
                     else js("window.onImportError&&window.onImportError('apply')");
                 }});

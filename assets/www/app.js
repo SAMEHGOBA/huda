@@ -116,6 +116,26 @@ function updLine(){
   if(UPD.state==='badhash')return 'الملف نزل ناقص أو مش مطابق للنسخة الأصلية. اتمسح. جرّب تنزّله تاني.';
   return '';
 }
+function exportPayload(){
+  var SK=['adh','asound','astream','autoLoc','customName','ded','dua','h12','ims','loc','method','name','placeSet','pre','prevColor','rem','sound','suh','wg','radio'];
+  var DK=['kht','qfs','qlast','tasbih','thaw','lastAuto'];
+  var o={settings:{},data:{}};
+  function put(bag,k){var v=store.get(k,null);if(v===null)return;if(typeof v==='object')v=JSON.stringify(v);bag[k]=v}
+  SK.forEach(function(k){put(o.settings,k)});
+  DK.forEach(function(k){put(o.data,k)});
+  return JSON.stringify(o);
+}
+window.onExport=function(o){
+  var m=document.getElementById('expmsg');
+  o=o||{};
+  if(o.state==='working'){if(m)m.textContent='بنجهّز الملف...';return}
+  if(o.state==='cancel'){if(m)m.textContent='اتلغى التصدير، مفيش حاجة اتحفظت.';return}
+  if(o.state==='ok'){
+    if(m)m.innerHTML='تم. الملف فيه التطبيق نفسه وإعداداتك واللي عملته. اتصدّر '+AR_DIG(o.applied)+' حقل، واترفض '+AR_DIG(o.refused)+' حقل مش في القائمة.<br><b style="color:var(--gold)">الملف غير مشفّر. احفظه في مكان آمن.</b>';
+    return;
+  }
+  if(m)m.textContent='مقدرتش أكمّل التصدير. جرّب تاني.';
+};
 function ensureUpdCard(){
   var d=document.getElementById('updwrap');
   if(d)return d;
@@ -325,7 +345,7 @@ function times(v){
   }
   var rdOn=false,rdSt=0,rdList=['إذاعة القرآن الكريم — مصر','إذاعة القرآن الكريم — السعودية','تراتيل','تفسير القرآن'];
   try{if(A&&A.radioPlaying)rdOn=!!A.radioPlaying();if(A&&A.radioStation)rdSt=+A.radioStation();if(A&&A.radioStations){var rl=JSON.parse(A.radioStations());if(rl&&rl.length)rdList=rl}}catch(e){}
-  radioSel=rdSt;
+  radioSel=(function(){try{var r=store.get('radio',null);return r===null?rdSt:+r}catch(e){return rdSt}})();
   h+='<div class="card"><div class="mut">إذاعة القرآن الكريم — بث مباشر</div><div class="chips" id="rds">'+rdList.map(function(n,i){return '<button class="chip'+(i===rdSt?' on':'')+'" data-s="'+i+'">'+esc(n)+'</button>'}).join('')+'</div><div class="mut" style="font-size:12px;line-height:1.8">بتشتغل جوه التطبيق، ومش محتاجة تفتح أي موقع. بث مباشر بيستهلك نت، ومحتاج اتصال شغال.</div><button class="btn" id="rdb">'+(rdOn?'■ إيقاف الإذاعة':'▶ تشغيل الإذاعة')+'</button><div class="mut" id="rdmsg"></div></div>';
   var ramToday=ramadanToday(),ramTarget=null;
   if(ramToday){
@@ -373,7 +393,7 @@ function times(v){
   if($('#rims'))$('#rims').onclick=function(){push('امساكية رمضان',imsakiya)};
   if($('#rds'))$('#rds').onclick=function(e){
     var c=e.target.closest('.chip');if(!c)return;
-    var i=+c.dataset.s;radioSel=i;
+    var i=+c.dataset.s;radioSel=i;try{store.set('radio',i)}catch(x){}
     var all=this.querySelectorAll('.chip');for(var k=0;k<all.length;k++)all[k].classList.remove('on');c.classList.add('on');
     if($('#rdmsg'))$('#rdmsg').textContent='';
     if($('#rdb')&&(($('#rdb').textContent||'').indexOf('إيقاف')>=0)){try{A&&A.radioPlay&&A.radioPlay(String(i))}catch(x){}}
@@ -676,7 +696,7 @@ window.onExportDone=function(name,size){bkStatus('اتحفظ: '+(name||'المل
 window.onExportError=function(c){bkStatus(c==='cancel'?'اتلغى التصدير، مفيش حاجة اتغيرت.':'مقدرتش أكتب الملف. جرّب مكان تاني.',c!=='cancel')};
 window.onImportError=function(c){
   closeImport();
-  var m={app:'الملف ده مش ملف إعدادات huda.',schema:'الملف مش مفهوم أو ناقص.',newer:'الملف من نسخة أحدث من التطبيق. حدّث التطبيق الأول.',shape:'الملف مش صالح.',empty:'الملف فاضي.',read:'مقدرتش أقرا الملف.',apply:'حصلت مشكلة وأنا بطبق الملف. الإعدادات القديمة زي ما هي.',open:'مقدرتش أفتح شاشة الملفات.'}[c]||'الملف مش صالح.';
+  var m={app:'الملف ده مش ملف إعدادات huda.',schema:'الملف مش مفهوم أو ناقص.',newer:'الملف من نسخة أحدث من التطبيق. حدّث التطبيق الأول.',shape:'الملف مش صالح.',empty:'الملف فاضي.',nothing:'الملف مفيهوش أي إعداد من إعدادات huda، فمفيش حاجة اتغيرت.',read:'مقدرتش أقرا الملف.',apply:'حصلت مشكلة وأنا بطبق الملف. الإعدادات القديمة زي ما هي.',open:'مقدرتش أفتح شاشة الملفات.'}[c]||'الملف مش صالح.';
   if(c!=='cancel')m+=' مفيش أي إعداد اتغير.';
   bkStatus(m,c!=='cancel');
 };
@@ -688,16 +708,11 @@ window.onImportSummary=function(s){
   rows.push(['المكان',s.place||'—']);
   if(s.place&&cur&&s.place!==cur)rows.push(['هيتغير من',cur]);
   if(s.appName)rows.push(['الاسم',s.appName]);
-  rows.push(['عدد الإعدادات',AR_DIG(s.settings||0)]);
-  var BKL={'adhan_custom':'ملف الأذان من هاتفك','dua_custom':'ملف الدعاء','widget_bg.png':'خلفية الويدجت','widget_bgL.png':'خلفية الويدجت الكبير','widget_bgT.png':'خلفية الويدجت الصغير'};
-  var rawSkip=(s.skipped||[]);
-  var audioSkip=rawSkip.some(function(n){return n==='adhan_custom'||n==='dua_custom'});
-  var otherSkip=rawSkip.filter(function(n){return !(n==='adhan_custom'||n==='dua_custom')}).map(function(n){return BKL[n]||n});
-  rows.push(['الويدجت',s.hasWidget?'متضمّن (الشكل والخط والألوان)':'مش متضمّن']);
-  if(s.hasAudio)rows.push(['صوت مخصص','متضمّن']);
-  else if(audioSkip)rows.push(['صوت مخصص','مش متضمّن، حجمه أكبر من الحد']);
-  if(otherSkip.length)rows.push(['مش متضمّن',otherSkip.join(' · ')]);
-  var h='<div class="modal on" id="impM"><div class="mbox"><h2>استيراد الإعدادات</h2><div class="mut" style="margin-bottom:8px">ده اللي في الملف. لو وافقت، هيستبدل كل إعداداتك الحالية ومش هينفع ترجّعها إلا من نسخة عندك.</div>';
+  rows.push(['إعدادات هتتطبق',AR_DIG(s.applied||s.settings||0)]);
+  if(s.refused)rows.push(['حقول هتترفض',AR_DIG(s.refused)+' (مش من إعدادات huda)']);
+  rows.push(['الويدجت',s.hasWidget?'متضمّن (الشكل والخط والألوان)':'شكل الويدجت بس، من غير صور']);
+  rows.push(['أصوات مخصصة','مش بتتنقل، التطبيق هيرجع للأذان المرفق']);
+  var h='<div class="modal on" id="impM"><div class="mbox"><h2>استيراد الإعدادات</h2><div class="mut" style="margin-bottom:8px">ده اللي في الملف. لو وافقت، هيتغيّر الإعدادات اللي في الملف بس، وأي إعداد مش موجود فيه هيفضل زي ما هو.</div>';
   h+='<table class="imt">'+rows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(String(r[1]))+'</td></tr>'}).join('')+'</table>';
   h+='<button class="btn" id="impYes">تطبيق الإعدادات</button><button class="btn alt" id="impNo">إلغاء</button></div></div>';
   document.body.insertAdjacentHTML('beforeend',h);
@@ -741,7 +756,8 @@ function settings(v){
   h+='<div class="card"><label>الاسم فوق في التطبيق</label><input id="nm" maxlength="30" value="'+esc(appName)+'"><div class="mut">تقدر كمان تدوس على الاسم فوق في أعلى الشاشة وتغيّره من هناك.</div></div>';
   h+='<div class="card"><label>إهداء الثواب (اختياري، يظهر في الشاشة الرئيسية)</label><input id="ded" placeholder="اكتب الاسم" value="'+esc(dedName())+'"></div>';
   var impFlag='';try{if(sessionStorage.getItem('sj_imported')){sessionStorage.removeItem('sj_imported');impFlag='اتطبّقت الإعدادات من الملف.'}}catch(e){}
-  h+='<div class="card"><label>نسخة احتياطية للإعدادات</label><div class="mut">بتصدّر كل إعداداتك في ملف واحد تختار مكانه بنفسك (درايف أو الجهاز)، وتستوردها تاني في أي وقت أو على جهاز تاني. الاستيراد بيعرضلك اللي في الملف الأول، ومش بيطبّق حاجة غير لما توافق.</div><button class="btn" id="bkexp">تصدير الإعدادات</button><button class="btn alt" id="bkimp">استيراد الإعدادات</button><div class="mut" id="bkmsg">'+impFlag+'</div></div>';
+  h+='<div class="card"><label>نسخة كاملة — فيها التطبيق نفسه</label><div class="mut" style="line-height:1.9">ملف واحد (ZIP) فيه التطبيق نفسه، وإعداداتك: مكانك وطريقة الحساب، حالة الأذكار والسبحة، المحطة اللي اخترتها، وموضعك في القرآن. إنت اللي بتختار مكان حفظه. مفيهوش أي كلمة سر ولا مفتاح.</div><div class="mut" id="expmsg"></div><button class="btn" id="expbtn">اعمل نسخة كاملة</button></div>';
+  h+='<div class="card"><label>الإعدادات بس — للاستيراد على جهاز تاني</label><div class="mut" style="line-height:1.9">ملف واحد فيه إعداداتك اللي اخترتها بنفسك — الأذان وطريقة الحساب والصوت والتذكيرات والمكان اللي اخترته وشكل الويدجت — تختار مكانه بنفسك (درايف أو الجهاز)، وتستوردها على جهاز تاني. مش بيصدّر صور ولا أصوات ولا أي حاجة عن الجهاز. الاستيراد بيعرضلك اللي في الملف الأول، ومش بيغيّر حاجة غير لما توافق.</div><button class="btn" id="bkexp">تصدير الإعدادات</button><button class="btn alt" id="bkimp">استيراد الإعدادات</button><button class="btn alt" id="bkdrv">افتح درايف</button><div class="mut" id="bkmsg">'+impFlag+'</div></div>';
   h+='<div class="card mut" style="line-height:1.9"><b style="color:var(--gold)">المصادر</b><br>الأذكار والأدعية: كتاب حصن المسلم (مجموعة نصوص rn0x/Adhkar-json).<br>الأحاديث: الأربعون النووية (مجموعة fawazahmed0/hadith-api).<br>الأسئلة والأجوبة: ملخصات بكلامنا منسوبة لدار الإفتاء المصرية (dar-alifta.org)، مع رقم الفتوى وتاريخها والمفتي ولينك الفتوى.<br>القرآن الكريم: مشروع تنزيل (tanzil.net)، رواية حفص، نص عثماني حرفي دون تعديل، وأسماء السور من alquran.cloud. خط Amiri Quran (رخصة OFL).<br>أصوات الأذان: أذان الحرم المكي (CC BY 3.0)، والأذان الأصلي «Beautiful adhan» (CC0)، وأذان مصري (Public Domain Mark 1.0)، وأذان شامي (ملكية عامة).<br>حساب المواقيت: معادلات praytimes.org.<br>أسماء الأماكن وإحداثياتها: GeoNames (geonames.org)، رخصة CC BY 4.0.<br>راجع أهل العلم في الأحكام الشرعية.</div>';
   var dnA=dedName();
   h+='<div class="card center"><label>عن التطبيق</label><div class="mut">huda · نسخة <span id="av">—</span></div><div style="margin-top:12px"><a href="#" id="dev" class="devlink">تطوير Sameh Goba</a></div>'+(dnA?'<div class="mut" style="margin-top:8px">صدقة جارية عن: '+esc(dnA)+'</div>':'')+'</div>';
@@ -751,6 +767,9 @@ function settings(v){
   if(document.getElementById('bkexp'))document.getElementById('bkexp').onclick=function(){
     if(!A||!A.exportSettings){bkStatus('التصدير بيشتغل جوه التطبيق على الهاتف بس.',true);return}
     bkStatus('اختار مكان الملف...');try{A.exportSettings(JSON.stringify(bkDump()))}catch(e){bkStatus('مقدرتش أبدأ التصدير.',true)}
+  };
+  if(document.getElementById('bkdrv'))document.getElementById('bkdrv').onclick=function(){
+    try{ if(A&&A.openDrive)A.openDrive(); else bkStatus('درايف بيتفتح من جوه التطبيق.',true) }catch(e){bkStatus('مقدرتش أفتح درايف.',true)}
   };
   if(document.getElementById('bkimp'))document.getElementById('bkimp').onclick=function(){
     if(!A||!A.importSettings){bkStatus('الاستيراد بيشتغل جوه التطبيق على الهاتف بس.',true);return}
@@ -811,6 +830,14 @@ function settings(v){
   ['#fion','#fih','#fimi'].forEach(function(s2){if($(s2))$(s2).onchange=fiApply});
   if($('#tvon'))$('#tvon').onchange=function(){travelCfg.on=this.value==='1';$('#tvx').style.display=travelCfg.on?'':'none';store.set('travel',travelCfg);pushStream();if(travelCfg.on)autoLocate(true)};
   if($('#tvkm'))$('#tvkm').onchange=function(){travelCfg.km=+this.value;store.set('travel',travelCfg);pushStream()};
+  if($('#expbtn'))$('#expbtn').onclick=function(){
+    var m=$('#expmsg');
+    try{
+      if(!A||!A.exportStart){if(m)m.textContent='التصدير بيشتغل جوه التطبيق على الهاتف بس.';return}
+      if(m)m.textContent='بيتصدّر بس اللي في القائمة دي: إعداداتك ومكانك وطريقة الحساب وحالة الأذكار والسبحة والمحطة وموضعك في القرآن. مفيش أي حاجة بتتبعت لأي مكان.';
+      A.exportStart(exportPayload());
+    }catch(e){if(m)m.textContent='مقدرتش أبدأ التصدير.'}
+  };
   if($('#updchk'))$('#updchk').onclick=function(){
     var s=$('#upds');if(s)s.textContent='بنتحقق...';
     try{if(A&&A.checkUpdate)A.checkUpdate();else if(s)s.textContent='التحقق متاح جوه التطبيق بس'}catch(e){}
