@@ -29,6 +29,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     static MainActivity inst = null;
     String pendingLocal = null;
     org.json.JSONObject pendingImport = null;
+    java.util.Map<String, byte[]> pendingWidgetFiles = null;
 
     static void pushJs(final String jsCode) {
         final MainActivity a = inst;
@@ -149,6 +150,46 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
     }
 
+        /** The full-copy ZIP: settings.json + data.json + the widget backgrounds, one import path. */
+        private org.json.JSONObject readBundle(byte[] bytes) throws Exception {
+            java.io.File tmp = new java.io.File(getCacheDir(), "huda-import.zip");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+            fo.write(bytes); fo.close();
+            java.util.Map<String, byte[]> entries;
+            try { entries = exportkit.BundleZip.read(tmp); }
+            catch (Throwable t) { throw new IllegalArgumentException("shape"); }
+            finally { try { tmp.delete(); } catch (Throwable t) { } }
+            byte[] setB = entries.get("settings.json");
+            byte[] datB = entries.get("data.json");
+            if (setB == null) throw new IllegalArgumentException("shape");
+            java.util.Map<String, Object> merged = new java.util.LinkedHashMap<String, Object>();
+            try { merged.putAll(KitImport.flatten(new String(setB, "UTF-8"))); }
+            catch (IllegalArgumentException e) { throw e; }
+            catch (Throwable t) { throw new IllegalArgumentException("shape"); }
+            if (datB != null) {
+                try { merged.putAll(KitImport.flatten(new String(datB, "UTF-8"))); }
+                catch (Throwable t) { throw new IllegalArgumentException("shape"); }   // a truncated data.json applies nothing
+            }
+            java.util.Map<String, byte[]> pngs = new java.util.LinkedHashMap<String, byte[]>();
+            for (String n : new String[]{"widget_bg.png", "widget_bgL.png", "widget_bgT.png"}) {
+                byte[] b = entries.get(n);
+                if (b != null && b.length > 0 && b.length <= 4L * 1024 * 1024) pngs.put(n, b);
+            }
+            org.json.JSONObject local = new org.json.JSONObject();
+            for (java.util.Map.Entry<String, Object> e : merged.entrySet()) {
+                try { local.put(e.getKey(), e.getValue()); } catch (Throwable t) { }
+            }
+            org.json.JSONObject d = new org.json.JSONObject();
+            d.put("app", "huda");
+            d.put("schema", SettingsIO.SCHEMA);
+            d.put("appVersion", "");
+            d.put("exportedAt", "");
+            d.put("local", local);
+            d.put("prefs", new org.json.JSONObject());
+            pendingWidgetFiles = pngs;
+            return SettingsIO.parse(d.toString());
+        }
+
     void doExport(int res, Intent data) {
         if (res != RESULT_OK || data == null || data.getData() == null) { js("window.onExportError&&window.onExportError('cancel')"); return; }
         String local = pendingLocal; pendingLocal = null;
@@ -174,8 +215,15 @@ public class MainActivity extends Activity implements SensorEventListener {
             byte[] buf = new byte[65536]; int n; long tot = 0;
             while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); tot += n; if (tot > 32L * 1024 * 1024) throw new IOException("big"); }
             in.close();
-            String text = new String(bo.toByteArray(), "UTF-8");
-            org.json.JSONObject doc = SettingsIO.parse(text);
+            byte[] bytes = bo.toByteArray();
+            boolean isZip = bytes.length > 4 && bytes[0] == 'P' && bytes[1] == 'K';
+            org.json.JSONObject doc;
+            if (isZip) {
+                doc = readBundle(bytes);
+            } else {
+                String text = new String(bytes, "UTF-8");
+                doc = SettingsIO.parse(text);
+            }
             pendingImport = doc;
             js("window.onImportSummary&&window.onImportSummary(" + SettingsIO.summary(this, doc).toString() + ")");
         } catch (IllegalArgumentException e) {
@@ -440,6 +488,15 @@ public class MainActivity extends Activity implements SensorEventListener {
                 final boolean fok = ok;
                 runOnUiThread(new Runnable() { public void run() {
                     if (fok) {
+                        if (pendingWidgetFiles != null) {
+                            for (java.util.Map.Entry<String, byte[]> e : pendingWidgetFiles.entrySet()) {
+                                try {
+                                    java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getFilesDir(), e.getKey()));
+                                    o.write(e.getValue()); o.close();
+                                } catch (Throwable t) { }
+                            }
+                            pendingWidgetFiles = null;
+                        }
                         // only the allow-listed keys reach localStorage; nothing else is written
                         org.json.JSONObject localOut = new org.json.JSONObject();
                         java.util.Map<String, Object> plan = SettingsPolicy.plan(SettingsIO.toMap(doc.optJSONObject("local")), true);

@@ -94,6 +94,16 @@ public class ExportHelper {
 
             Map<String, byte[]> entries = new LinkedHashMap<String, byte[]>();
             entries.put("data.json", dataJson.getBytes("UTF-8"));
+            // the widget backgrounds live in filesDir and are not in the settings file; the ZIP carries them
+            for (String n : new String[]{"widget_bg.png", "widget_bgL.png", "widget_bgT.png"}) {
+                File wf = new File(a.getFilesDir(), n);
+                if (wf.exists() && wf.length() > 0 && wf.length() <= 4L * 1024 * 1024) {
+                    byte[] wb = new byte[(int) wf.length()];
+                    java.io.DataInputStream din = new java.io.DataInputStream(new java.io.FileInputStream(wf));
+                    din.readFully(wb); din.close();
+                    entries.put(n, wb);
+                }
+            }
             byte[] apk = readApk(a);
             if (apk != null && apk.length > 0) entries.put("huda.apk", apk);
 

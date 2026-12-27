@@ -25,13 +25,18 @@ public final class SettingsPolicy {
     /** The user's own choices, stored by the WebView in localStorage. */
     public static final Set<String> LOCAL = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             "adh", "asound", "astream", "autoLoc", "customName", "ded", "dua", "h12", "ims",
-            "loc", "method", "name", "placeSet", "pre", "prevColor", "rem", "sound", "suh", "wg", "radio")));
+            "loc", "method", "name", "placeSet", "pre", "prevColor", "rem", "sound", "suh", "wg", "radio",
+            "kht", "qfs", "qlast", "tasbih", "thaw")));
 
     /** The user's own choices, stored in the scheduling preferences. */
     public static final Set<String> PREFS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             "asound", "sound", "dua_on", "dua_name")));
 
-    /** Never carried, in either direction, even if an old file still has them. */
+    /**
+     * Never carried, in either direction, even if an old file still has them.
+     * lastAuto is the last automatic location fix: a stale GPS position restored onto another phone
+     * is quietly wrong, unlike his chosen place (loc) which is a setting.
+     */
     public static final Set<String> BLOCKED = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             "lastAuto", "wtimes", "wcount", "upd_last", "p_url", "p_ver", "p_sha", "p_size", "wgid",
             "widget_ids", "next_alarm", "adhan_custom", "dua_custom")));
