@@ -12,11 +12,8 @@ write_readme() {
 This is the source that produced \`huda-${VN}.apk\`
 (SHA-256 ${1:-not recorded}).
 
-It is **not buildable as-is**: there is no Gradle wrapper here, and the release was built
-with the Android SDK command line only
-(\`aapt2 compile/link\` → \`javac\` → \`d8\` → \`zipalign\` → \`apksigner\`).
-Drop \`src/\`, \`res/\`, \`assets/\` and \`AndroidManifest.xml\` into an Android project
-with \`minSdk 26\` / \`targetSdk 34\` to build it.
+Build it with \`build.sh\` at the root of this tree — see \`README-BUILD.md\` for the
+toolchain versions and the environment variables it needs.
 
 The signing keystore is deliberately **not** included.
 
@@ -41,14 +38,17 @@ $BT/zipalign -f -p 4 build/app.apk build/aligned.apk
 : "${HUDA_KS_PASS_FILE:?set HUDA_KS_PASS_FILE to a file containing the keystore password}"
 [ -f "$HUDA_KS" ] || { echo "FATAL: keystore not found at HUDA_KS"; exit 1; }
 [ -f "$HUDA_KS_PASS_FILE" ] || { echo "FATAL: password file not found at HUDA_KS_PASS_FILE"; exit 1; }
+# huda's keystore uses the SAME password for the store and for the key, which is why the key
+# password defaults to the store password file. A different keystore sets HUDA_KEY_PASS_FILE.
+KEYPASS_FILE="${HUDA_KEY_PASS_FILE:-$HUDA_KS_PASS_FILE}"
 rm -f $OUT/sadaqa-jariya.apk
-$BT/apksigner sign --ks "$HUDA_KS" --ks-pass "file:$HUDA_KS_PASS_FILE" --key-pass "file:$HUDA_KS_PASS_FILE" --out $OUT/sadaqa-jariya.apk build/aligned.apk
+$BT/apksigner sign --ks "$HUDA_KS" --ks-pass "file:$HUDA_KS_PASS_FILE" --key-pass "file:$KEYPASS_FILE" --out $OUT/sadaqa-jariya.apk build/aligned.apk
 ls -la $OUT/sadaqa-jariya.apk
 $BT/apksigner verify --verbose $OUT/sadaqa-jariya.apk | head -3
 APKHASH=$(sha256sum $OUT/sadaqa-jariya.apk | cut -d' ' -f1)
 write_readme "$APKHASH"
 rm -f "$SNAP"
-tar czf "$SNAP" -C /tmp/app --exclude=build --exclude='*.apk' --exclude='*.jks' --exclude='*.keystore' . || { echo "FATAL: source snapshot failed"; exit 1; }
+tar czf "$SNAP" -C "$HUDA_SRC" --exclude=build --exclude='*.apk' --exclude='*.jks' --exclude='*.keystore' . || { echo "FATAL: source snapshot failed"; exit 1; }
 [ -s "$SNAP" ] || { echo "FATAL: source snapshot missing or empty ($SNAP)"; exit 1; }
 echo "snapshot: $SNAP ($(stat -c%s "$SNAP") bytes) sha256 $(sha256sum "$SNAP" | cut -d' ' -f1)"
 $BT/aapt2 dump badging $OUT/sadaqa-jariya.apk | head -6

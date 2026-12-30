@@ -1,42 +1,55 @@
-# بناء هدى من الشجرة دي
+# Building huda
 
-## اللي محتاجه
+The release APK is built with the Android SDK command line only. There is no Gradle project.
 
-- **JDK 17** — السكربت بيترجم بـ`javac -source 8 -target 8`.
-- **Android build-tools 34.0.0** — فيه `aapt2` و`d8` و`zipalign` و`apksigner`.
-- **`platforms/android-34/android.jar`**.
-- **مفيش Gradle ولا Maven.** البناء كله بأدوات الـSDK من سطر الأوامر.
+```
+aapt2 compile → aapt2 link → javac → d8 → zip classes.dex → zipalign → apksigner sign
+```
 
-## الخط
+## What you need
 
-`aapt2 compile` → `aapt2 link` → `javac` → `d8` → `zip classes.dex` → `zipalign` → `apksigner sign`
+| Tool | Version used for 2.35 – 2.43 |
+|---|---|
+| JDK | Temurin OpenJDK 17.0.21.1+2 (`javac -source 8 -target 8`) |
+| Android build-tools | 34.0.0 (`aapt2`, `d8`, `zipalign`, `apksigner`) |
+| Android platform jar | `platforms/android-34/android.jar` |
+| Shell tools | `zip`, `tar`, `sha256sum`, `unzip`, `stat`, `grep`, `sed` |
 
-## متغيرات البيئة
+`minSdk 26`, `targetSdk 34`.
 
-| المتغير | الافتراضي | يعني إيه |
-|---|---|---|
-| `HUDA_SRC` | `/tmp/app` | مكان الشجرة اللي بتتبني |
-| `HUDA_OUT` | `/downloads` | مكان الـAPK الناتج والسنابشوت |
-| `ANDROID_BUILD_TOOLS` | `/tmp/sdk/build-tools/34.0.0` | مجلد build-tools |
-| `ANDROID_JAR` | `/tmp/sdk/platforms/android-34/android.jar` | الـandroid.jar |
-| `JAVA_HOME` | `/tmp/jdk/jdk-17.0.21.1+2` | الـJDK |
-| `HUDA_KS` | — **إجباري** | مسار الـkeystore للتوقيع |
-| `HUDA_KS_PASS_FILE` | — **إجباري** | ملف فيه باسبور الـkeystore |
+## Running it
 
-السكربت بيقف فورًا لو `HUDA_KS` أو `HUDA_KS_PASS_FILE` مش موجودين. المفتاح والباسبور مش في الشجرة ومكانهم مش منها.
+```sh
+export HUDA_KS=/path/to/keystore.jks          # signing key — never regenerate it
+export HUDA_KS_PASS_FILE=/path/to/pass.txt    # file holding the keystore password
+export JAVA_HOME=/path/to/jdk-17
+./build.sh
+```
 
-## رقم الإصدار
+Optional overrides: `HUDA_SRC` (tree root, default `/tmp/app`), `HUDA_OUT` (output dir,
+default `/downloads`), `HUDA_KEY_PASS_FILE` (only if the key password differs from the store
+password — in huda they are the same), `ANDROID_BUILD_TOOLS`, `ANDROID_JAR`.
 
-**`versionCode` و`versionName` بيتعدلوا في `AndroidManifest.xml` بإيدك قبل البناء.** مفيش خيار في سطر الأوامر بيغيّرهم، ومفيش `VC=`/`VN=` زي سكربت مكرر. السكربت بيقرا الرقمين من المانيفست ويكتبهم في `README-SNAPSHOT.md`، فلو غيّرت المانيفست اتغيّروا معاه.
+The script writes `$HUDA_OUT/sadaqa-jariya.apk`, verifies the signature, regenerates
+`README-SNAPSHOT.md` with the real version and APK hash, and re-archives the tree as
+`$HUDA_OUT/huda-source-<version>.tgz`.
 
-## صور المعاينة
+## Releasing
 
-`res/drawable-nodpi/prev_*.png` ملفات موجودة في الشجرة. مش بتتولد وقت البناء، ولو ناقصة البناء هيفشل.
+1. Bump `android:versionCode` and `android:versionName` in `AndroidManifest.xml` — this is manual.
+2. Run `build.sh`.
+3. Publish a GitHub release tagged `v<versionName>` with the APK as an asset. **The release body
+   must contain `versionCode: <n>` and `SHA-256: <64 hex>`** — the in-app updater parses exactly
+   those two lines, and without them it cannot tell whether an update exists.
+4. Attach the generated `huda-source-<version>.tgz` snapshot to the repo.
 
-## `README-SNAPSHOT.md`
+## Things that will bite you
 
-السكربت بيولّده في آخر البناء من رقم الإصدار اللي في المانيفست وهاش الـAPK بعد التوقيع. **مش بيتكتب بإيد**، عشان ميقولش رقم غلط.
-
-## السنابشوت
-
-آخر خطوة بيعمل `huda-source-<الإصدار>.tgz` في `HUDA_OUT`، من غير `build/` ومن غير أي `*.apk` أو `*.jks` أو `*.keystore`.
+- **RemoteViews accepts a fixed set of views.** A plain `<View>` in a widget layout throws at
+  inflate time and the widget renders black with a broken preview. Stick to
+  `FrameLayout`, `LinearLayout`, `ImageView`, `TextView`, `Chronometer`, `TextClock`.
+- **A widget is drawn at the launcher's cell height, not at the design height.** Design against
+  the smallest cell (100–110dp for a 4×2), not the comfortable one.
+- **Never stretch a background bitmap with `fitXY`** when it carries a frame: it cannot line up
+  with text at any other size. Use a shape drawable as `android:background`.
+- The signing key must never be regenerated: a new key means every user has to uninstall first.
