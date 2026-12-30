@@ -84,6 +84,241 @@ public class WidgetUpdater {
         p.edit().putString("wx", w.toString()).apply();
     }
 
+    /** Latin digits, the way the approved designs show the times. */
+    static String fmtL(long t, boolean h24) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(t);
+        int h = c.get(Calendar.HOUR_OF_DAY), m = c.get(Calendar.MINUTE);
+        String mm = (m < 10 ? "0" : "") + m;
+        if (h24) return (h < 10 ? "0" : "") + h + ":" + mm;
+        return (h % 12 == 0 ? 12 : h % 12) + ":" + mm + (h >= 12 ? " م" : " ص");
+    }
+
+    /** The four flat-colour cards: date, big countdown, six prayers. No weather, no bar. */
+    static final int[][] THEME_A = {
+            {0xFFF19E38, 0xFFFFF6DC, 0xFFE36358, 0xFFFFF6DC},   // orange
+            {0xFF161A21, 0xFFF4EFE2, 0xFFC8553D, 0xFFFFF4E8},   // night
+            {0xFFF4EDDF, 0xFF2E2419, 0xFFB23F35, 0xFFFFF7EC},   // light
+            {0xFF0B6E75, 0xFFFFF3D6, 0xFFD9465B, 0xFFFFF3D6},   // teal
+    };
+
+    static void renderA(Context c, int[] ids, int theme) {
+        if (ids == null || ids.length == 0) return;
+        try {
+            if (theme < 0 || theme >= THEME_A.length) theme = 0;
+            int bg = THEME_A[theme][0], text = THEME_A[theme][1], pill = THEME_A[theme][2], pillText = THEME_A[theme][3];
+            SharedPreferences p = c.getSharedPreferences(Scheduler.PREFS, 0);
+            boolean h24 = true;
+            try { h24 = new JSONObject(p.getString("wstyle", "{}")).optBoolean("h24", true); } catch (Throwable t) { }
+            String[] d = dates(0);
+
+            RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_a);
+            rv.setImageViewBitmap(R.id.bg, rounded(bg, 14));
+            rv.setTextViewText(R.id.date, d[1] + " " + d[2] + " " + d[0]);
+            rv.setTextViewText(R.id.date2, d[3] + " " + d[4] + " هـ");
+            rv.setTextColor(R.id.date, text);
+            rv.setTextColor(R.id.date2, text);
+
+            long now = System.currentTimeMillis();
+            JSONArray a = new JSONArray(p.getString("wtimes", "[]"));
+            long prev = 0, next = 0;
+            int nextIdx = -1;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                long t = o.getLong("t");
+                if (t <= now) prev = t; else { next = t; nextIdx = i; break; }
+            }
+            int[] nameIds = {R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5};
+            int[] timeIds = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
+            int[] cellIds = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5};
+            int[] PILL = {R.drawable.pill_a1, R.drawable.pill_a2, R.drawable.pill_a3, R.drawable.pill_a4};
+            for (int i = 0; i < 6; i++) {
+                String nm = "", tm = "";
+                if (i < a.length()) {
+                    JSONObject o = a.getJSONObject(i);
+                    nm = o.optString("n", "");
+                    tm = fmtL(o.optLong("t", 0), h24);
+                }
+                boolean on = (i == nextIdx);
+                rv.setTextViewText(nameIds[i], nm);
+                rv.setTextViewText(timeIds[i], tm);
+                rv.setTextColor(nameIds[i], on ? pillText : text);
+                rv.setTextColor(timeIds[i], on ? pillText : text);
+                // rounded pill, like the approved design: a shape drawable, because RemoteViews cannot clip a colour block
+                if (on) rv.setInt(cellIds[i], "setBackgroundResource", PILL[theme]);
+                else rv.setInt(cellIds[i], "setBackgroundColor", 0);
+            }
+            rv.setTextColor(R.id.label, (text & 0x00FFFFFF) | 0xD9000000);
+            rv.setTextColor(R.id.count, text);
+            if (next > 0) {
+                String nm = (nextIdx >= 0 && nextIdx < a.length()) ? a.getJSONObject(nextIdx).optString("n", "") : "";
+                rv.setTextViewText(R.id.label, "المتبقي على أذان " + nm);
+                rv.setChronometerCountDown(R.id.count, true);
+                rv.setChronometer(R.id.count, SystemClock.elapsedRealtime() + Math.max(0L, next - now), "%s", true);
+            } else {
+                rv.setTextViewText(R.id.label, "");
+                rv.setTextViewText(R.id.count, "--:--");
+            }
+            update(AppWidgetManager.getInstance(c), ids, rv, "a" + theme);
+        } catch (Throwable t) {
+            Log.e("huda-widget", "renderA failed", t);
+        }
+    }
+
+    /** Royal-green card: gradient, khatam-free, two frames that stay clear of the text. */
+    static Bitmap bgB(JSONObject st) {
+        int w = 300, h = 168;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        int bg1 = Color.parseColor(st.optString("bg1", "#0b3d2e"));
+        int bg2 = Color.parseColor(st.optString("bg2", "#13614b"));
+        int accent = Color.parseColor(st.optString("accent", "#e0b856"));
+        Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        pt.setShader(new android.graphics.LinearGradient(0, 0, w, h, bg1, bg2, android.graphics.Shader.TileMode.CLAMP));
+        cv.drawRoundRect(new RectF(0, 0, w, h), 13f * 2.4f, 13f * 2.4f, pt);
+        pt.setShader(null);
+        pt.setStyle(Paint.Style.STROKE);
+        pt.setColor(accent);
+        pt.setAlpha(190);
+        pt.setStrokeWidth(3f);
+        cv.drawRoundRect(new RectF(6 * 2.4f, 6 * 2.4f, w - 6 * 2.4f, h - 6 * 2.4f), 10f * 2.4f, 10f * 2.4f, pt);
+        pt.setAlpha(90);
+        pt.setStrokeWidth(1.6f);
+        cv.drawRoundRect(new RectF(12 * 2.4f, 12 * 2.4f, w - 12 * 2.4f, h - 12 * 2.4f), 7f * 2.4f, 7f * 2.4f, pt);
+        // faint khatam stars, the way the approved mockup has them: two squares, one turned 45 degrees
+        pt.setStrokeWidth(1.5f);
+        pt.setAlpha(24);
+        float[][] khat = {{0.15f, 0.27f, 15f}, {0.85f, 0.27f, 15f}, {0.16f, 0.79f, 13f}, {0.84f, 0.79f, 13f}, {0.5f, 0.13f, 9f}};
+        for (float[] q : khat) {
+            float cx = q[0] * w, cy = q[1] * h, rr = q[2] * 2.4f;
+            cv.save();
+            cv.rotate(45f, cx, cy);
+            cv.drawRect(cx - rr, cy - rr, cx + rr, cy + rr, pt);
+            cv.restore();
+            cv.drawRect(cx - rr, cy - rr, cx + rr, cy + rr, pt);
+        }
+        return b;
+    }
+
+    /** A small solid card with rounded corners: 128 KB, nowhere near the binder limit. */
+    static Bitmap rounded(int color, int radiusDp) {
+        int w = 240, h = 134;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        pt.setColor(color);
+        cv.drawRoundRect(new RectF(0, 0, w, h), radiusDp * 2.4f, radiusDp * 2.4f, pt);
+        return b;
+    }
+
+    /** The 250x140dp card. Text is native RemoteViews: the launcher ticks the clock and the countdown. */
+    static void renderB(Context c, int[] ids) {
+        if (ids == null || ids.length == 0) return;
+        try {
+            SharedPreferences p = c.getSharedPreferences(Scheduler.PREFS, 0);
+            JSONObject st;
+            try { st = new JSONObject(p.getString("wstyle", "{}")); } catch (Throwable t) { st = new JSONObject(); }
+            int text = Color.parseColor(st.optString("text", "#f4f1e6"));
+            int accent = Color.parseColor(st.optString("accent", "#e0b856"));
+            boolean h24 = st.optBoolean("h24", true);
+            int hadj = st.optInt("hadj", 0);
+            String[] d = dates(hadj);
+
+            RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_b);
+            // the background is drawn here, not reused from the app-wide PNG: the frames sit at 6dp/12dp
+            // so they never cross the text, and the bitmap stays small enough for the binder
+            rv.setImageViewBitmap(R.id.bg, bgB(st));
+
+            rv.setCharSequence(R.id.clock, "setFormat24Hour", h24 ? "HH:mm" : "hh:mm");
+            rv.setCharSequence(R.id.clock, "setFormat12Hour", h24 ? "HH:mm" : "hh:mm");
+            rv.setTextColor(R.id.clock, text);
+            rv.setTextViewText(R.id.date, d[1] + " " + d[2] + " " + d[0]);
+            rv.setTextViewText(R.id.date2, d[3] + " " + d[4] + " هـ");
+            rv.setTextColor(R.id.date, text);
+            rv.setTextColor(R.id.date2, accent);
+
+            // weather: two lines, hidden without moving anything when there is nothing to show
+            String city = p.getString("wcity", "");
+            String wxLine = "";
+            try {
+                JSONObject w = new JSONObject(p.getString("wx", "{}"));
+                long age = System.currentTimeMillis() - w.optLong("t", 0);
+                if (age < 30 * 60000L && w.has("temp")) {
+                    wxLine = ar(String.valueOf(Math.round(w.optDouble("temp", 0)))) + "° " + desc(w.optInt("code", -1));
+                }
+            } catch (Throwable t) { }
+            if (wxLine.length() == 0) {
+                rv.setTextViewText(R.id.wcity, "");
+                rv.setTextViewText(R.id.weather, "");
+            } else {
+                rv.setTextViewText(R.id.wcity, city);
+                rv.setTextViewText(R.id.weather, wxLine);
+            }
+            rv.setTextColor(R.id.wcity, accent);
+            rv.setTextColor(R.id.weather, text);
+
+            long now = System.currentTimeMillis();
+            JSONArray a = new JSONArray(p.getString("wtimes", "[]"));
+            long prev = 0, next = 0;
+            int nextIdx = -1;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                long t = o.getLong("t");
+                if (t <= now) { prev = t; } else { next = t; nextIdx = i; break; }
+            }
+            int[] nameIds = {R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5};
+            int[] timeIds = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
+            int[] cellIds = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5};
+            for (int i = 0; i < 6; i++) {
+                String nm = "", tm = "";
+                if (i < a.length()) {
+                    JSONObject o = a.getJSONObject(i);
+                    nm = o.optString("n", "");
+                    tm = fmt(o.optLong("t", 0), h24);
+                }
+                rv.setTextViewText(nameIds[i], nm);
+                rv.setTextViewText(timeIds[i], tm);
+                rv.setTextColor(nameIds[i], text);
+                rv.setTextColor(timeIds[i], text);
+                // the highlighted cell is the next prayer, the one the countdown counts to
+                if (i == nextIdx) rv.setInt(cellIds[i], "setBackgroundResource", R.drawable.pill_b);
+                else rv.setInt(cellIds[i], "setBackgroundColor", 0);
+            }
+
+            rv.setTextColor(R.id.label, accent);
+            rv.setTextColor(R.id.count, text);
+            if (next > 0) {
+                String nm = (nextIdx >= 0 && nextIdx < a.length()) ? a.getJSONObject(nextIdx).optString("n", "") : "";
+                rv.setTextViewText(R.id.label, "باقي على " + nm);
+                rv.setChronometerCountDown(R.id.count, true);
+                rv.setChronometer(R.id.count, SystemClock.elapsedRealtime() + Math.max(0L, next - now), "%s", true);
+            } else {
+                rv.setTextViewText(R.id.label, "");
+                rv.setTextViewText(R.id.count, "--:--");
+            }
+            // progress bar, filled from the right edge
+            float fr = (prev > 0 && next > prev) ? Math.max(0f, Math.min(1f, (now - prev) / (float) (next - prev))) : 0f;
+            rv.setImageViewBitmap(R.id.bar, bar(fr, accent));
+            update(AppWidgetManager.getInstance(c), ids, rv, "b");
+        } catch (Throwable t) {
+            Log.e("huda-widget", "renderB failed", t);
+        }
+    }
+
+    /** The bar fills from the right, the way Arabic reads. */
+    static Bitmap bar(float fr, int accent) {
+        int w = 600, h = 12;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        pt.setColor(0x26FFFFFF);
+        cv.drawRoundRect(new RectF(0, 0, w, h), 6, 6, pt);
+        pt.setColor(accent);
+        float fw = Math.max(12, w * fr);
+        cv.drawRoundRect(new RectF(w - fw, 0, w, h), 6, 6, pt);
+        return b;
+    }
+
     static final String[] DOW = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
     static final String[] GM = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
     static final String[] HM = {"محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"};
@@ -247,7 +482,7 @@ public class WidgetUpdater {
             Canvas cv = new Canvas(bar);
             Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
             pt.setColor(text);
-            pt.setAlpha(70);
+            pt.setAlpha(95);
             cv.drawRoundRect(new RectF(0, 0, 600, 12), 6, 6, pt);
             pt.setColor(accent);
             pt.setAlpha(255);

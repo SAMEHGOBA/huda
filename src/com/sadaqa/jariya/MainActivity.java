@@ -68,6 +68,8 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
         });
         web.loadUrl("file:///android_asset/www/index.html");
+        try { Updater.restorePending(this); } catch (Throwable t) { }
+        try { Updater.check(this, false); } catch (Throwable t) { }
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
         rot = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

@@ -101,6 +101,7 @@ function updLine(){
     var r=UPD.reason||'net';
     if(r==='http')return 'خدمة التحديث مش بترد دلوقتي. جرّب تاني بعد شوية.';
     if(r==='noasset')return 'الإصدار الجديد مش فيه ملف تنزيل. قوللي وأنا أراجعه.';
+    if(r==='noversion')return 'نص الإصدار على جيتهاب مفيهوش سطر versionCode، فمش قادر أقرر لو فيه تحديث. محتاج يتصلح في النص المنشور.';
     return 'مفيش نت دلوقتي. اتأكد من الاتصال وجرّب تاني.';
   }
   if(UPD.state==='perm')return 'فعّل «السماح من هذا المصدر» من الشاشة اللي فتحت، وارجع للتطبيق — هيكمّل التركيب لوحده.';
@@ -136,20 +137,19 @@ window.onExport=function(o){
   }
   if(m)m.textContent='مقدرتش أكمّل التصدير. جرّب تاني.';
 };
+function cmpVer(a,b){var x=String(a||'').split(/[^0-9]+/),y=String(b||'').split(/[^0-9]+/);var n=Math.max(x.length,y.length);for(var i=0;i<n;i++){var p=x[i]?parseInt(x[i],10):0,q=y[i]?parseInt(y[i],10):0;if(p!==q)return p>q?1:-1}return 0}
 function ensureUpdCard(){
-  var d=document.getElementById('updwrap');
-  if(d)return d;
-  d=document.createElement('div');
-  d.id='updwrap';
-  d.style.cssText='position:fixed;left:12px;right:12px;bottom:78px;z-index:60;display:none';
-  d.innerHTML='<div class="card" style="margin:0;border:1px solid var(--gold);box-shadow:0 10px 30px #000b">'
-    +'<b id="updt" style="color:var(--gold)"></b>'
-    +'<div class="mut" id="upds2"></div>'
-    +'<div style="display:flex;gap:8px;margin-top:10px">'
-    +'<button class="btn alt" id="updlater" style="flex:1">بعدين</button>'
-    +'<button class="btn" id="updnow" style="flex:2">نزّل وثبّت</button></div></div>';
-  document.body.appendChild(d);
-  document.getElementById('updlater').onclick=function(){d.style.display='none'};
+  var slot=document.getElementById('updslot');if(!slot)return null;
+  var d=document.getElementById('updwrap');if(d)return d;
+  d=document.createElement('div');d.id='updwrap';
+  d.innerHTML='<div class="card" style="margin:10px 12px 0;border:1px solid var(--gold)">'
+   +'<b id="updt" style="color:var(--gold)"></b>'
+   +'<div class="mut" id="upds2"></div>'
+   +'<div style="display:flex;gap:8px;margin-top:10px">'
+   +'<button class="btn alt" id="updlater" style="flex:1">لاحقًا</button>'
+   +'<button class="btn" id="updnow" style="flex:2">تحديث</button></div></div>';
+  slot.appendChild(d);
+  document.getElementById('updlater').onclick=function(){store.set('updLater',UPD&&UPD.version?UPD.version:'');d.remove()};
   document.getElementById('updnow').onclick=function(){try{if(A&&A.installUpdate)A.installUpdate()}catch(e){}};
   return d;
 }
@@ -158,16 +158,19 @@ window.onUpdate=function(o){
   var s=document.getElementById('upds');if(s)s.textContent=updLine();
   var m=document.getElementById('updm');if(m)m.textContent=updLine();
   try{
-    var d=ensureUpdCard();
+    var d=document.getElementById('updwrap');
     var show=o&&(o.state==='new'||o.state==='downloading'||o.state==='perm'||o.state==='resume'||o.state==='ready'||o.state==='busy'||o.state==='fail'||o.state==='badhash'||o.state==='badpkg'||o.state==='badsig'||o.state==='oldver'||o.state==='permfail');
-    if(show){
-      document.getElementById('updt').textContent='فيه تحديث جديد'+(o.version?' — نسخة '+AR_DIG(o.version):'');
-      document.getElementById('upds2').textContent=updLine();
-      if(o.state==='new')d.style.display='block';
-      else d.style.display='block';
-      var nb=document.getElementById('updnow');
-      if(nb)nb.textContent=(o.state==='new'?'نزّل وثبّت':'حاول تاني');
-    } else if(d){ d.style.display='none'; }
+    if(!show){if(d)d.remove();return}
+    if(o.state==='new'){
+      var dis=store.get('updLater','')||'';
+      // "later" hides this version only; a newer one has to come back
+      if(dis&&cmpVer(o.version,dis)<=0){if(d)d.remove();return}
+    }
+    d=ensureUpdCard();if(!d)return;
+    document.getElementById('updt').textContent='فيه تحديث جديد'+(o.version?' — نسخة '+o.version:'');
+    document.getElementById('upds2').textContent=updLine();
+    var nb=document.getElementById('updnow');
+    if(nb)nb.textContent=(o.state==='new'?'تحديث':'حاول تاني');
   }catch(e){}
 };
 var AR_DIG=function(s){return String(s).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})};

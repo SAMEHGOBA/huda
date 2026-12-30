@@ -55,7 +55,9 @@ public class Updater {
     static void check(final Context ctx, final boolean manual) {
         final SharedPreferences sp = ctx.getSharedPreferences(PREFS, 0);
         long last = sp.getLong("last", 0);
-        if (!manual && System.currentTimeMillis() - last < 24L * 3600L * 1000L) return;
+        if (!manual && System.currentTimeMillis() - last < 6L * 3600L * 1000L) return;
+        // stamped BEFORE the request: a dead network must not turn into a retry on every open
+        if (!manual) sp.edit().putLong("last", System.currentTimeMillis()).apply();
         new Thread(new Runnable() {
             public void run() {
                 HttpURLConnection c = null;
@@ -95,13 +97,15 @@ public class Updater {
                     Matcher ms = Pattern.compile("(?i)sha-?256[^0-9a-f]{0,12}([0-9a-f]{64})").matcher(body);
                     if (ms.find()) lastSha = ms.group(1).toLowerCase();
                     if (url.length() == 0) { fail(manual, "noasset"); return; }
-                    boolean newer = relCode > 0 ? relCode > code(ctx) : cmp(ver, vname(ctx)) > 0;
-                    sp.edit().putLong("last", System.currentTimeMillis()).apply();
+                    if (relCode == 0) { fail(manual, "noversion"); return; }
+                    boolean newer = relCode > code(ctx);
                     if (!newer) {
                         sp.edit().remove("p_url").remove("p_ver").remove("p_sha").remove("p_size").apply();
                         JSONObject r2 = new JSONObject();
                         r2.put("state", "current");
                         r2.put("version", vname(ctx));
+                        r2.put("name", vname(ctx));
+                        r2.put("code", code(ctx));
                         if (manual) send(r2);
                         return;
                     }
