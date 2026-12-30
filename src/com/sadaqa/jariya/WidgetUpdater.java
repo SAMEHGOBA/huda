@@ -6,6 +6,7 @@ import android.content.*;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.View;
 import android.net.Uri;
 import android.widget.RemoteViews;
 import org.json.*;
@@ -118,6 +119,11 @@ public class WidgetUpdater {
             rv.setTextViewText(R.id.date2, d[3] + " " + d[4] + " هـ");
             rv.setTextColor(R.id.date, text);
             rv.setTextColor(R.id.date2, text);
+            String wxA = wxLine(c);
+            rv.setTextViewText(R.id.wx, wxA);
+            rv.setViewVisibility(R.id.wx, wxA.length() == 0 ? View.GONE : View.VISIBLE);
+            rv.setTextColor(R.id.wx, text);
+            rv.setOnClickPendingIntent(R.id.root, openPi(c));
 
             long now = System.currentTimeMillis();
             JSONArray a = new JSONArray(p.getString("wtimes", "[]"));
@@ -131,7 +137,6 @@ public class WidgetUpdater {
             int[] nameIds = {R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5};
             int[] timeIds = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
             int[] cellIds = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5};
-            int[] PILL = {R.drawable.pill_a1, R.drawable.pill_a2, R.drawable.pill_a3, R.drawable.pill_a4};
             for (int i = 0; i < 6; i++) {
                 String nm = "", tm = "";
                 if (i < a.length()) {
@@ -144,9 +149,8 @@ public class WidgetUpdater {
                 rv.setTextViewText(timeIds[i], tm);
                 rv.setTextColor(nameIds[i], on ? pillText : text);
                 rv.setTextColor(timeIds[i], on ? pillText : text);
-                // rounded pill, like the approved design: a shape drawable, because RemoteViews cannot clip a colour block
-                if (on) rv.setInt(cellIds[i], "setBackgroundResource", PILL[theme]);
-                else rv.setInt(cellIds[i], "setBackgroundColor", 0);
+                // plain colour block: setBackgroundResource is not RemoteViews-safe on every launcher
+                rv.setInt(cellIds[i], "setBackgroundColor", on ? pill : 0);
             }
             rv.setTextColor(R.id.label, (text & 0x00FFFFFF) | 0xD9000000);
             rv.setTextColor(R.id.count, text);
@@ -227,7 +231,7 @@ public class WidgetUpdater {
             RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_b);
             // the background is drawn here, not reused from the app-wide PNG: the frames sit at 6dp/12dp
             // so they never cross the text, and the bitmap stays small enough for the binder
-            rv.setImageViewBitmap(R.id.bg, bgB(st));
+            // the card and its two gold frames are a drawable now (see res/drawable/card_b.xml), measured at the real size
 
             rv.setCharSequence(R.id.clock, "setFormat24Hour", h24 ? "HH:mm" : "hh:mm");
             rv.setCharSequence(R.id.clock, "setFormat12Hour", h24 ? "HH:mm" : "hh:mm");
@@ -237,25 +241,12 @@ public class WidgetUpdater {
             rv.setTextColor(R.id.date, text);
             rv.setTextColor(R.id.date2, accent);
 
-            // weather: two lines, hidden without moving anything when there is nothing to show
-            String city = p.getString("wcity", "");
-            String wxLine = "";
-            try {
-                JSONObject w = new JSONObject(p.getString("wx", "{}"));
-                long age = System.currentTimeMillis() - w.optLong("t", 0);
-                if (age < 30 * 60000L && w.has("temp")) {
-                    wxLine = ar(String.valueOf(Math.round(w.optDouble("temp", 0)))) + "° " + desc(w.optInt("code", -1));
-                }
-            } catch (Throwable t) { }
-            if (wxLine.length() == 0) {
-                rv.setTextViewText(R.id.wcity, "");
-                rv.setTextViewText(R.id.weather, "");
-            } else {
-                rv.setTextViewText(R.id.wcity, city);
-                rv.setTextViewText(R.id.weather, wxLine);
-            }
-            rv.setTextColor(R.id.wcity, accent);
-            rv.setTextColor(R.id.weather, text);
+            // one weather line in all five widgets; it disappears without leaving a gap
+            String wx = wxLine(c);
+            rv.setTextViewText(R.id.wx, wx);
+            rv.setViewVisibility(R.id.wx, wx.length() == 0 ? View.GONE : View.VISIBLE);
+            rv.setTextColor(R.id.wx, accent);
+            rv.setOnClickPendingIntent(R.id.root, openPi(c));
 
             long now = System.currentTimeMillis();
             JSONArray a = new JSONArray(p.getString("wtimes", "[]"));
@@ -281,8 +272,7 @@ public class WidgetUpdater {
                 rv.setTextColor(nameIds[i], text);
                 rv.setTextColor(timeIds[i], text);
                 // the highlighted cell is the next prayer, the one the countdown counts to
-                if (i == nextIdx) rv.setInt(cellIds[i], "setBackgroundResource", R.drawable.pill_b);
-                else rv.setInt(cellIds[i], "setBackgroundColor", 0);
+                rv.setInt(cellIds[i], "setBackgroundColor", i == nextIdx ? 0x1FFFFFFF : 0);
             }
 
             rv.setTextColor(R.id.label, accent);
@@ -337,6 +327,25 @@ public class WidgetUpdater {
             hYear = ar(String.valueOf(hd.get(java.time.temporal.ChronoField.YEAR)));
         } catch (Throwable t) { }
         return new String[]{dow, gShort, year, hShort, hYear};
+    }
+
+    /** The whole card opens the app; people tap anywhere, not on a word. */
+    static PendingIntent openPi(Context c) {
+        Intent in = new Intent(c, MainActivity.class);
+        in.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(c, 71, in, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** "القاهرة · 19° غائم" — empty when there is no reading newer than 30 minutes, or no city. */
+    static String wxLine(Context c) {
+        try {
+            SharedPreferences p = c.getSharedPreferences(Scheduler.PREFS, 0);
+            String city = p.getString("wcity", "");
+            JSONObject w = new JSONObject(p.getString("wx", "{}"));
+            if (System.currentTimeMillis() - w.optLong("t", 0) >= 30 * 60000L || !w.has("temp")) return "";
+            String t = ar(String.valueOf(Math.round(w.optDouble("temp", 0)))) + "° " + desc(w.optInt("code", -1));
+            return city.length() == 0 ? t : city + " · " + t;
+        } catch (Throwable t) { return ""; }
     }
 
     static PendingIntent tapPi(Context c, int code, String kind) {

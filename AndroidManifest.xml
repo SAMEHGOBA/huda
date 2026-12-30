@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.sadaqa.jariya"
-    android:versionCode="46"
-    android:versionName="2.35">
+    android:versionCode="54"
+    android:versionName="2.43">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -40,25 +40,25 @@
         </activity>
         <provider android:name=".AdhanProvider" android:authorities="com.sadaqa.jariya.adhan" android:exported="true" />
         <receiver android:name=".AlarmReceiver" android:exported="false" />
-        <receiver android:name=".WidgetA1" android:exported="true">
+        <receiver android:name=".WidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_a1" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
-        <receiver android:name=".WidgetA2" android:exported="true">
+        <receiver android:name=".WidgetLarge" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_a2" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_large" />
         </receiver>
-        <receiver android:name=".WidgetA3" android:exported="true">
+        <receiver android:name=".WidgetHijri" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_a3" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_hijri" />
         </receiver>
-        <receiver android:name=".WidgetA4" android:exported="true">
+        <receiver android:name=".WidgetGreg" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_a4" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_greg" />
         </receiver>
-        <receiver android:name=".WidgetB" android:exported="true">
+        <receiver android:name=".WidgetBoth" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_b" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_both" />
         </receiver>
         <provider android:name=".ApkProvider" android:authorities="com.sadaqa.jariya.apk" android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
