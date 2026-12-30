@@ -41,7 +41,10 @@ The script writes `$HUDA_OUT/sadaqa-jariya.apk`, verifies the signature, regener
 3. Publish a GitHub release tagged `v<versionName>` with the APK as an asset. **The release body
    must contain `versionCode: <n>` and `SHA-256: <64 hex>`** — the in-app updater parses exactly
    those two lines, and without them it cannot tell whether an update exists.
-4. Attach the generated `huda-source-<version>.tgz` snapshot to the repo.
+4. Commit the updated source tree to the repo, together with the regenerated
+   `README-SNAPSHOT.md`. Do **not** commit the `huda-source-<version>.tgz` archive: it is a
+   copy of this same tree for offline backup, and putting it inside the tree makes every
+   later snapshot bigger than the one before it.
 
 ## Things that will bite you
 
