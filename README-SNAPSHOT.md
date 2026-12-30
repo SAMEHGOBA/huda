@@ -1,7 +1,7 @@
-# huda — source snapshot 2.35 (versionCode 46)
+# huda — source snapshot 2.43 (versionCode 54)
 
-This is the source that produced the published `huda-2.35.apk`
-(SHA-256 a2a0c952796ed7bf5db342429e93e4a4697534fd5c4bd7e7048e280e47ec2748).
+This is the source that produced the published `huda-2.43.apk`
+(SHA-256 61d57a3151a404a17d2a221c9a3bf3e3487174505052f805796247d14c09edf4, 7,775,989 bytes).
 
 It is **not buildable as-is**: there is no Gradle wrapper in the snapshot, and the
 release was built with the Android SDK command line only
